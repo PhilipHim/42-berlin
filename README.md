@@ -2,7 +2,7 @@
 
 Coursework from 42 Berlin, sorted by rank.
 
-Subjects stay off this repo. Empty folders are projects that are not started yet.
+This repo is private. Subjects and starter files sit in the matching project folders.
 
 ## Projects
 
