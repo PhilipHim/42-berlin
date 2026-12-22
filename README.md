@@ -2,7 +2,7 @@
 
 Coursework from 42 Berlin, sorted by rank.
 
-This repo is private. Subjects and starter files sit in the matching project folders.
+Subjects stay in the local folders and are not part of this repo.
 
 ## Projects
 
