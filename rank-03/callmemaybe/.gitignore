@@ -1,0 +1,33 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Tools / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Generated model / hub caches (local)
+.cache/
+*.bin
+*.safetensors
+
+# Project output (generated at run time — do not commit)
+data/output/*
+!data/output/.gitkeep

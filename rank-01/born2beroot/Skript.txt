@@ -1,0 +1,75 @@
+#!/bin/bash
+
+# 1. ARCHITECTURE
+#uname -a zeigt alle Systeminfos. Wir filtern hier nichts extra, da es kurz genug ist.
+arch=$(uname -a)
+
+# 2. CPU PHYSICAL
+# Zählt die physischen Prozessorkerne, indem nach "physical id" gesucht wird.
+cpup=$(grep "physical id" /proc/cpuinfo | sort -u | wc -l)
+
+# 3. CPU VIRTUAL
+# Zählt die virtuellen/logischen Kerne (vCPUs), indem nach "processor" gesucht wird.
+cpuv=$(grep "processor" /proc/cpuinfo | wc -l)
+
+# 4. RAM USAGE
+# free -m gibt den RAM in Megabyte aus. 
+# Mit awk holen wir den Gesamtspeicher ($2), den genutzten Speicher ($3) und berechnen die Prozent.
+ram_total=$(free -m | awk '$1 == "Mem:" {print $2}')
+ram_use=$(free -m | awk '$1 == "Mem:" {print $3}')
+ram_percent=$(free -m | awk '$1 == "Mem:" {printf("%.2f"), $3/$2*100}')
+
+# 5. DISK USAGE
+# df -m zeigt den Festplattenplatz in Megabyte. 
+# Wir addieren den Gesamtspeicher ($2) und den genutzten Speicher ($3) aller echten Festplatten.
+disk_total=$(df -m | grep '^/dev/' | grep -v '/boot' | awk '{ft += $2} END {print ft}')
+disk_use=$(df -m | grep '^/dev/' | grep -v '/boot' | awk '{ut += $3} END {print ut}')
+disk_percent=$(df -m | grep '^/dev/' | grep -v '/boot' | awk '{ut += $3; ft += $2} END {printf("%d"), ut/ft*100}')
+
+# 6. CPU LOAD
+# vmstat 1 2 liest die CPU-Daten aus. Wir holen den "idle"-Wert (Leerlauf) im letzten Feld 
+# und ziehen ihn von 100% ab, um die echte Last zu berechnen.
+cpu_load=$(vmstat 1 2 | tail -1 | awk '{print 100 - $15"%"}')
+
+# 7. LAST BOOT
+# who -b zeigt das Datum und die Uhrzeit des letzten Systemstarts an.
+last_boot=$(who -b | awk '{print $3 " " $4}')
+
+# 8. LVM USE
+# lsblk prüft, ob irgendwo in der Partitionsstruktur das Wort "lvm" auftaucht.
+# Wenn ja (wc -l > 0), ist LVM aktiv.
+lvm_check=$(lsblk | grep "lvm" | wc -l)
+lvm_use=$(if [ $lvm_check -eq 0 ]; then echo no; else echo yes; fi)
+
+# 9. TCP CONNECTIONS
+# ss -tuanc prüft aktive TCP-Verbindungen. Wir filtern nach "ESTAB" (hergestellt).
+tcp_conn=$(ss -ta | grep ESTAB | wc -l)
+
+# 10. USER LOG
+# users zeigt alle aktuell eingeloggten Benutzer an, wc -w zählt die Wörter (Anzahl der User).
+user_log=$(users | wc -w)
+
+# 11. NETWORK IP & MAC
+# hostname -I holt die interne IP-Adresse. ip link holt die MAC-Adresse der Netzwerkkarte.
+ip_address=$(hostname -I | awk '{print $1}')
+mac_address=$(ip link | grep "link/ether" | awk '{print $2}')
+
+# 12. SUDO COMMANDS
+# Zählt die Zeilen in deinem Sudo-Log-Ordner. 
+# Da jeder Befehl dort geloggt wird, entspricht die Anzahl der Dateien (geteilt durch 2 wegen Input/Output) den Sudo-Befehlen.
+sudo_cmds=$(ls /var/log/sudo/00/00/ | wc -l)
+
+# SYSTEM-BROADCAST
+# Der Befehl 'wall' schickt diesen gesamten Text blockweise an alle geöffneten Terminals.
+wall "  #Architecture: $arch
+        #CPU physical: $cpup
+        #vCPU: $cpuv
+        #Memory Usage: $ram_use/${ram_total}MB ($ram_percent%)
+        #Disk Usage: $disk_use/${disk_total}MB ($disk_percent%)
+        #CPU load: $cpu_load
+        #Last boot: $last_boot
+        #LVM use: $lvm_use
+        #Connections TCP: $tcp_conn ESTABLISHED
+        #User log: $user_log
+        #Network: IP $ip_address ($mac_address)
+        #Sudo: $sudo_cmds cmd"

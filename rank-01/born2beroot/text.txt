@@ -1,0 +1,283 @@
+
+I. System & Partitionierung (Die Basis)
+LVM (Logical Volume Manager): Wir haben das System so partitioniert, dass Festplatten nicht als starre Blöcke, sondern als "Volumes" existieren.
+Warum? Es erlaubt die nachträgliche Änderung von Speichergrößen, ohne das System neu aufzusetzen. Das Subject verlangt eine spezifische Struktur (/, /home, /var, /var/log, etc.).
+II. Sicherheit & Benutzerverwaltung
+sudo Konfiguration (/etc/sudoers):
+Logging: Wir haben festgelegt, dass jeder sudo-Befehl in /var/log/sudo/ protokolliert wird.
+Fehlermeldung: Wir haben das badpass_message Attribut gesetzt, damit bei einer falschen Passwort-Eingabe eine Warnung erscheint.
+Versuche: Wir haben passwd_tries=3 gesetzt, um Brute-Force-Angriffe zu erschweren.
+Passwort-Regeln (/etc/login.defs):
+Hier wurde das Passwort-Alter definiert: Ablauf alle 30 Tage, Wartezeit bis zur nächsten Änderung, Warnung vor Ablauf.
+Passwort-Komplexität (libpam-pwquality):
+Durch minlen=10 (Länge), ucredit=-1 (Großbuchstaben), dcredit=-1 (Zahlen) und enforce_for_root haben wir erzwungen, dass Passwörter für jeden Nutzer (inkl. Root) sicher sind.
+III. Netzwerk & Firewall (Schutzschild)
+UFW (Uncomplicated Firewall):
+sudo ufw default deny incoming: Blockiert alles, was nicht explizit erlaubt ist.
+sudo ufw allow 4242: Öffnet nur unseren spezifischen SSH-Port.
+SSH-Härtung (/etc/ssh/sshd_config):
+Port 4242: Ändert den „Eingang“ des Servers. Bots scannen Port 22; auf 4242 bleiben sie meist im Leeren.
+PermitRootLogin no: Verhindert, dass sich der mächtigste Benutzer (Root) direkt via SSH einloggen kann. Man muss sich als normaler User einloggen und dann sudo nutzen.
+IV. Monitoring (Das Herzstück)
+/usr/local/bin/monitoring.sh:
+Dieses Skript liest das System aus:
+uname -a (Betriebssystem-Infos), free -m (RAM), df -m (Festplatten-Auslastung).
+ss -ta (Verbindungen), wall (gibt die Nachricht an alle User aus).
+Cronjob (crontab):
+Der Befehl */10 * * * * sorgt dafür, dass der Kernel das Skript alle 10 Minuten ausführt. Es ist eine automatisierte Form der Systemprüfung.
+V. Authentifizierung & Nachweise
+signature.txt:
+Der Befehl hostname -f | sha1sum nimmt deinen Computernamen, wandelt ihn in eine kryptografische Prüfsumme (einen Hash) um und speichert diesen. Das ist dein "Fingerabdruck" für die Arbeit.
+Tabelle der wichtigsten Befehle für die Prüfung
+Befehl	Zweck
+sudo nano /etc/ssh/sshd_config	SSH-Zugang und Port-Konfiguration steuern.
+sudo ufw status	Kontrollieren, welche Ports offen/geschlossen sind.
+sudo crontab -e	Zeitgesteuerte Aufgaben (Monitoring) verwalten.
+sudo journalctl _COMM=sudo	Nachsehen, wer wann welche sudo-Befehle genutzt hat.
+lsblk	Anzeigen der LVM-Struktur und Festplattenpartitionen.
+
+Teil 1: Die Paketverwaltung & Sudo (Rechte vergeben)
+Hier haben wir dem System beigebracht, wie Admins sich authentifizieren und wie Befehle aufgezeichnet werden.
+1. sudo nano /etc/sudoers
+sudo: Führt den Befehl mit Root-Rechten (Administratorrechten) aus.
+nano: Ein einfacher Texteditor im Terminal.
+/etc/sudoers: Die Konfigurationsdatei, in der steht, wer sudo benutzen darf und welche Regeln dafür gelten.  
+PDF
+Was wir dort eingetragen haben:
+Defaults badpass_message="Dein Custom Text" → Zeigt eine eigene Fehlermeldung bei falscher Passworteingabe.  
+PDF
+Defaults passwd_tries=3 → Begrenzt die Versuche auf maximal 3.  
+PDF
+Defaults log_input, log_output → Schaltet das vollständige Logging (Tastatureingaben und Bildschirmausgaben) ein.  
+PDF
+Defaults iolog_dir="/var/log/sudo" → Bestimmt den Ordner, in dem diese Logs gespeichert werden.  
+PDF
+Defaults requiretty → Aktiviert den TTY-Modus (Sudo kann nur aus einem echten Terminal-Fenster gestartet werden, nicht durch Hintergrund-Skripte).  
+PDF
+Defaults secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" → Schränkt die Pfade ein, in denen das System nach ausführbaren Programmen sucht, wenn man sudo nutzt.  
+PDF
+Teil 2: Starke Passwortrichtlinien (System-Härtung)
+Wir haben sichergestellt, dass Passwörter extrem schwer zu knacken sind und regelmäßig geändert werden müssen.  
+PDF
++ 1
+2. sudo nano /etc/login.defs
+/etc/login.defs: Die globale Konfigurationsdatei für Passworteinstellungen bei der Erstellung von neuen Benutzern.
+Was wir dort geändert haben:
+PASS_MAX_DAYS 30 → Das Passwort läuft nach 30 Tagen ab.  
+PDF
+PASS_MIN_DAYS 2 → Man muss ein Passwort mindestens 2 Tage behalten, bevor man es wieder ändern darf.  
+PDF
+PASS_WARN_AGE 7 → Der Nutzer wird 7 Tage vor Ablauf gewarnt.  
+PDF
+3. sudo apt install libpam-pwquality
+apt install: Installiert ein Softwarepaket aus den offiziellen Debian-Quellen.
+libpam-pwquality: Ein Sicherheitsmodul, das die Stärke und Komplexität von Passwörtern bei der Eingabe live überprüft.
+4. sudo nano /etc/pam.d/common-password
+/etc/pam.d/common-password: Die Datei, in der die Regeln von libpam-pwquality für das gesamte System scharfgeschaltet werden.
+Was wir dort an die Zeile angehängt haben:
+minlen=10 → Passwort muss mindestens 10 Zeichen lang sein.  
+PDF
+ucredit=-1 → Mindestens ein Großbuchstabe (Uppercase).  
+PDF
+lcredit=-1 → Mindestens ein Kleinbuchstabe (Lowercase).  
+PDF
+dcredit=-1 → Mindestens eine Zahl (Digit).  
+PDF
+maxrepeat=3 → Maximal 3 gleiche Zeichen hintereinander (z.B. nicht "aaaa").  
+PDF
+usercheck=1 → Das Passwort darf nicht den Benutzernamen enthalten.  
+PDF
+difok=7 → Das neue Passwort muss mindestens 7 Zeichen enthalten, die im alten Passwort nicht vorkamen.  
+PDF
+enforce_for_root → Diese strengen Regeln gelten zwingend auch für den root-Admin, nicht nur für normale User.  
+PDF
+Teil 3: Firewall & SSH (Netzwerk absichern)
+Wir haben alle Türen des Servers geschlossen und nur ein einziges, gut bewachtes Fenster geöffnet.  
+PDF
++ 1
+5. sudo apt install ufw
+ufw: "Uncomplicated Firewall" – Das Programm, mit dem wir den Netzwerkverkehr filtern und Ports sperren.  
+PDF
++ 1
+6. sudo ufw default deny incoming
+Blockiert standardmäßig jeden Verbindungsversuch von außen auf deinen Server. Er ist jetzt unsichtbar und geschützt.
+7. sudo ufw allow 4242
+Erlaubt exakt und ausschließlich Datenverkehr über den Port 4242 (unseren neuen SSH-Port).  
+PDF
++ 1
+8. sudo ufw enable
+Schaltet die Firewall scharf, sodass sie aktiv arbeitet und auch nach einem Neustart des Servers an bleibt.  
+PDF
+9. sudo nano /etc/ssh/sshd_config
+/etc/ssh/sshd_config: Die wichtigste Konfigurationsdatei für den SSH-Dienst (Secure Shell), mit dem du dich von deinem Mac auf die VM einschaltest.
+Was wir dort geändert haben:
+Das # vor Port 22 entfernt, die 22 gelöscht und in Port 4242 geändert.  
+PDF
+Die Zeile PermitRootLogin no eingefügt oder abgeändert → Verhindert, dass sich Angreifer direkt als allmächtiger root-User von außen einloggen können.  
+PDF
+10. sudo systemctl restart ssh
+systemctl restart: Startet einen Hintergrunddienst neu.
+ssh: Der SSH-Dienst. Ohne diesen Neustart würde der Server die Änderungen in der sshd_config nicht einlesen und weiter auf Port 22 laufen.
+11. sudo ss -tulpn
+ss: Listet alle Netzwerk-Sockets (Verbindungen und offene Ports) auf dem System auf.  
+PDF
+-tulpn: Filtert die Anzeige (t=TCP, u=UDP, l=Listening/Offen, p=Programmname, n=Numerische Adressen). Zeigt dir zur Kontrolle an, ob dort jetzt *:4242 oder 0.0.0.0:4242 steht.  
+PDF
+Teil 4: Das automatische Monitoring-Skript
+Wir haben ein Skript geschrieben, das den Zustand deines Servers überwacht, und es so eingestellt, dass es sich von selbst wiederholt.  
+PDF
+12. sudo touch /usr/local/bin/monitoring.sh
+touch: Erstellt eine neue, komplett leere Datei.
+/usr/local/bin/: Das Standard-Systemverzeichnis in Linux für eigene Skripte und Programme, die für alle Benutzer ausführbar sein sollen.
+13. sudo nano /usr/local/bin/monitoring.sh
+Öffnet unser neu angelegtes Skript im Editor, in das wir den Bash-Code hineinkopiert haben.  
+PDF
+Wichtige Zeilen im Code kurz erklärt:
+#!/bin/bash → Sagt dem System: "Das hier ist ein Bash-Skript, benutze den Bash-Interpreter, um es auszuführen".  
+PDF
+uname -a → Holt die Systemarchitektur und Kernel-Version.  
+PDF
+free -m → Zeigt den Arbeitsspeicher (RAM) in Megabyte an.  
+PDF
+df -m → Zeigt den Festplattenspeicher in Megabyte an.  
+PDF
+wall "..." → Schickt den Text ("Write All") als fette Broadcast-Nachricht auf alle geöffneten Terminal-Fenster aller eingeloggten User.  
+PDF
+14. sudo chmod +x /usr/local/bin/monitoring.sh
+chmod +x: "Change Mode + Executable" → Ändert die Dateirechte, sodass das System die Datei als echtes, ausführbares Programm akzeptiert (vorher war es nur eine reine Textdatei).
+15. sudo crontab -e
+crontab -e: Öffnet die Zeittabelle des Systems ("Cron Table") für automatische Aufgaben im Hintergrund.  
+PDF
+Was wir dort eingetragen haben:
+*/10 * * * * /usr/local/bin/monitoring.sh → Die fünf Sterne stehen für Minute, Stunde, Tag, Monat, Wochentag. */10 bedeutet: Führe diesen Befehl exakt alle 10 Minuten aus.  
+PDF
+Teil 5: Der finale Abgabe-Nachweis (Auf deinem Mac!)
+16. shasum ~/Library/Containers/com.utmapp.UTM/Data/Documents/jhimmero42.utm/Images/disk-0.qcow2
+Diesen Befehl tippst du im normalen Terminal deines Macs ein (während die VM komplett ausgeschaltet ist!).  
+PDF
+shasum: Berechnet die kryptografische SHA1-Prüfsumme einer Datei.  
+PDF
+disk-0.qcow2: Das ist die virtuelle Festplatte, auf der dein ganzes Linux-System innerhalb von UTM gespeichert ist.  
+PDF
+Die Ausgabe (eine lange Kette aus Zahlen und Buchstaben) kopierst du und speicherst sie in die Datei signature.txt. Das ist das Einzige (zusammen mit der README.md), was du in dein Git-Repository hochlädst.  
+PDF
++ 1
+Zusammenfassung für deinen Spickzettel (Die wichtigsten Pfade)
+Wenn der Prüfer dich fragt: "Wo liegt X?", musst du diese Orte auswendig wissen:
+SSH-Konfiguration: /etc/ssh/sshd_config
+Sudo-Konfiguration: /etc/sudoers
+Sudo-Log-Dateien: /var/log/sudo/   
+PDF
+Passwort-Alter-Regeln: /etc/login.defs
+Passwort-Komplexität: /etc/pam.d/common-password
+Dein Überwachungs-Skript: /usr/local/bin/monitoring.sh
+Der automatische Timer (Cron): Verwende den Befehl sudo crontab -l zum Anzeigen oder sudo crontab -e zum Bearbeiten.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Phase 1: Die Erstellung der Virtuellen Maschine (VM)
+Der Hypervisor: Du hast dich aufgrund deines MacBooks mit M2-Chip (Apple Silicon ARM64-Architektur) für UTM als Virtualisierungssoftware entschieden. In deiner Dokumentation erklärst du den Prüfern, dass VirtualBox auf Apple Silicon nicht stabil läuft und UTM das native macOS Virtualization Framework nutzt, um maximale Performance zu erzielen.  
+PDF
++ 4
+Das Betriebssystem: Du hast die aktuelle, stabile Version von Debian (ohne grafische Oberfläche) installiert. Du begründest das in deiner Verteidigung mit der enormen Stabilität und dem einfachen Paketmanagement (APT) von Debian.  
+PDF
++ 4
+Sicherheitsmodul: Du hast sichergestellt, dass das Debian-eigene Sicherheitsmodul AppArmor direkt beim Systemstart aktiv ist, um Prozesse pfadbasiert abzusichern.  
+PDF
++ 1
+🔒 Phase 2: Sicherheit & Partitionierung
+Festplatten-Verschlüsselung & LVM: Du hast deine virtuelle Festplatte nicht einfach so partitioniert, sondern mindestens zwei Partitionen mithilfe von LVM (Logical Volume Manager) erstellt und diese mit LUKS verschlüsselt. Deine Struktur teilt den Speicher sicher in Bereiche wie root (/), /home, /var, und /var/log auf.  
+PDF
++ 2
+Das Firewall-System: Du hast die Firewall UFW (Uncomplicated Firewall) installiert und so konfiguriert, dass sie direkt beim Booten aktiv ist. Sie blockiert strikt jeglichen Datenverkehr und lässt nur den Port 4242 durch.  
+PDF
++ 2
+Der SSH-Zugang: Damit man sich aus der Ferne auf dem Server einloggen kann, läuft ein SSH-Dienst exakt auf dem geforderten Port 4242. In den Konfigurationsdateien hast du den direkten Root-Zugriff per SSH aus Sicherheitsgründen komplett verboten (PermitRootLogin no).  
+PDF
++ 1
+Hostname & Benutzer: Dein Server hat den exakten Hostnamen jhimmero42 bekommen (dein Intra-Login mit der Endung 42). Neben dem Root-User existiert dein persönlicher Benutzer jhimmero, der den Gruppen user42 und sudo zugewiesen wurde.  
+PDF
++ 1
+📋 Phase 3: Strikte Richtlinien (Sudo & Passwörter)
+Passwort-Richtlinie (Password Policy): Du hast das System über PAM-Module (pwquality) extrem streng eingestellt. Passwörter müssen mindestens 10 Zeichen lang sein, Groß-/Kleinschreibung sowie Nummern enthalten, dürfen nicht mehr als 3 identische Zeichen hintereinander haben und den Usernamen nicht beinhalten. Zudem laufen Passwörter alle 30 Tage ab, es gibt eine Sperre von 2 Tagen vor einer erneuten Änderung und 7 Tage vorher eine Warnung.  
+PDF
++ 3
+Sudo-Konfiguration: Die Steuerung für administrative Befehle (sudo) wurde über visudo abgesichert. Falsche Passworteingaben sind auf 3 Versuche limitiert und brechen mit einer von dir gewählten, benutzerdefinierten Fehlermeldung ab. Wichtig: Alle Sudo-Aktionen (Eingaben und Ausgaben) werden lückenlos im Ordner /var/log/sudo/ protokolliert, und der TTY-Modus ist zwingend aktiv.  
+PDF
++ 3
+📊 Phase 4: Das Monitoring-Skript
+Du hast unter /usr/local/bin/monitoring.sh ein eigenes Bash-Skript geschrieben. Dieses liest alle wichtigen Systemdaten live aus (CPU-Last, RAM-Verbrauch, Festplattenbelegung, Netzwerkinformationen wie IP/MAC und die Anzahl der Sudo-Befehle). Mittels cron und dem Befehl wall wird dieses Skript vollautomatisch alle 10 Minuten als Nachricht an alle geöffneten Terminals gesendet. Auch den RAM-Fehler (wo das Skript zuvor hängen blieb) hast du erfolgreich korrigiert.  
+PDF
++ 4
+📂 Phase 5: Die Abgabe (Git-Repository)
+Zum Schluss hast du dein Repository exakt nach den Regeln aufgeräumt:  
+PDF
++ 2
+signature.txt: Enthält die exakte, unveränderte SHA1-Signatur deiner UTM-Festplattendatei (3F371AA5-AC19-4F75-981A-106FD95F9815.img).  
+PDF
+README.md: Ein vollständiges Dokument, das all diese technischen Entscheidungen (Debian vs. Rocky, UFW vs. firewalld, AppArmor vs. SELinux und UTM vs. VirtualBox) sauber auf Englisch dokumentiert und die ehrliche AI-Nutzung offenlegt
+
+
+
+
+
+
+
+
+
+
+
+
+
+Phase 1: Die Erstellung der Virtuellen Maschine (VM)
+Der Hypervisor: Du hast dich aufgrund deines MacBooks mit M2-Chip (Apple Silicon ARM64-Architektur) für UTM als Virtualisierungssoftware entschieden. In deiner Dokumentation erklärst du den Prüfern, dass VirtualBox auf Apple Silicon nicht stabil läuft und UTM das native macOS Virtualization Framework nutzt, um maximale Performance zu erzielen.  
+PDF
++ 4
+Das Betriebssystem: Du hast die aktuelle, stabile Version von Debian (ohne grafische Oberfläche) installiert. Du begründest das in deiner Verteidigung mit der enormen Stabilität und dem einfachen Paketmanagement (APT) von Debian.  
+PDF
++ 4
+Sicherheitsmodul: Du hast sichergestellt, dass das Debian-eigene Sicherheitsmodul AppArmor direkt beim Systemstart aktiv ist, um Prozesse pfadbasiert abzusichern.  
+PDF
++ 1
+🔒 Phase 2: Sicherheit & Partitionierung
+Festplatten-Verschlüsselung & LVM: Du hast deine virtuelle Festplatte nicht einfach so partitioniert, sondern mindestens zwei Partitionen mithilfe von LVM (Logical Volume Manager) erstellt und diese mit LUKS verschlüsselt. Deine Struktur teilt den Speicher sicher in Bereiche wie root (/), /home, /var, und /var/log auf.  
+PDF
++ 2
+Das Firewall-System: Du hast die Firewall UFW (Uncomplicated Firewall) installiert und so konfiguriert, dass sie direkt beim Booten aktiv ist. Sie blockiert strikt jeglichen Datenverkehr und lässt nur den Port 4242 durch.  
+PDF
++ 2
+Der SSH-Zugang: Damit man sich aus der Ferne auf dem Server einloggen kann, läuft ein SSH-Dienst exakt auf dem geforderten Port 4242. In den Konfigurationsdateien hast du den direkten Root-Zugriff per SSH aus Sicherheitsgründen komplett verboten (PermitRootLogin no).  
+PDF
++ 1
+Hostname & Benutzer: Dein Server hat den exakten Hostnamen jhimmero42 bekommen (dein Intra-Login mit der Endung 42). Neben dem Root-User existiert dein persönlicher Benutzer jhimmero, der den Gruppen user42 und sudo zugewiesen wurde.  
+PDF
++ 1
+📋 Phase 3: Strikte Richtlinien (Sudo & Passwörter)
+Passwort-Richtlinie (Password Policy): Du hast das System über PAM-Module (pwquality) extrem streng eingestellt. Passwörter müssen mindestens 10 Zeichen lang sein, Groß-/Kleinschreibung sowie Nummern enthalten, dürfen nicht mehr als 3 identische Zeichen hintereinander haben und den Usernamen nicht beinhalten. Zudem laufen Passwörter alle 30 Tage ab, es gibt eine Sperre von 2 Tagen vor einer erneuten Änderung und 7 Tage vorher eine Warnung.  
+PDF
++ 3
+Sudo-Konfiguration: Die Steuerung für administrative Befehle (sudo) wurde über visudo abgesichert. Falsche Passworteingaben sind auf 3 Versuche limitiert und brechen mit einer von dir gewählten, benutzerdefinierten Fehlermeldung ab. Wichtig: Alle Sudo-Aktionen (Eingaben und Ausgaben) werden lückenlos im Ordner /var/log/sudo/ protokolliert, und der TTY-Modus ist zwingend aktiv.  
+PDF
++ 3
+📊 Phase 4: Das Monitoring-Skript
+Du hast unter /usr/local/bin/monitoring.sh ein eigenes Bash-Skript geschrieben. Dieses liest alle wichtigen Systemdaten live aus (CPU-Last, RAM-Verbrauch, Festplattenbelegung, Netzwerkinformationen wie IP/MAC und die Anzahl der Sudo-Befehle). Mittels cron und dem Befehl wall wird dieses Skript vollautomatisch alle 10 Minuten als Nachricht an alle geöffneten Terminals gesendet. Auch den RAM-Fehler (wo das Skript zuvor hängen blieb) hast du erfolgreich korrigiert.  
+PDF
++ 4
+📂 Phase 5: Die Abgabe (Git-Repository)
+Zum Schluss hast du dein Repository exakt nach den Regeln aufgeräumt:  
+PDF
++ 2
+signature.txt: Enthält die exakte, unveränderte SHA1-Signatur deiner UTM-Festplattendatei (3F371AA5-AC19-4F75-981A-106FD95F9815.img).  
+PDF
+README.md: Ein vollständiges Dokument, das all diese technischen Entscheidungen (Debian vs. Rocky, UFW vs. firewalld, AppArmor vs. SELinux und UTM vs. VirtualBox) sauber auf Englisch dokumentiert und die ehrliche AI-Nutzung offenlegt..

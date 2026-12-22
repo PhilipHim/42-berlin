@@ -1,0 +1,127 @@
+======================================================================
+         BORN2BEROOT EVALUATION CHEAT SHEET - JHIMMERO42
+======================================================================
+
+💻 1. VOR DEM START (Auf deinem Mac-Terminal)
+----------------------------------------------------------------------
+# Prüft den digitalen Fingerabdruck der VM (Muss mit signature.txt übereinstimmen)
+shasum /Users/philiphimmeroder/Library/Containers/com.utmapp.UTM/Data/Documents/Born2beRoot.utm/Data/3F371AA5-AC19-4F75-981A-106FD95F9815.img
+
+
+🔌 2. SSH-VERBINDUNG (Auf deinem Mac-Terminal)
+----------------------------------------------------------------------
+# Loggt dich vom Mac über Port 4242 als dein Benutzer auf der laufenden VM ein
+ssh jhimmero@192.168.64.4 -p 4242
+
+
+👤 3. SYSTEM-INFOS, NETZWERK & HOSTNAME (In der VM)
+----------------------------------------------------------------------
+# Zeigt die aktuelle IP-Adresse der VM an (wichtig für den SSH-Befehl oben)
+ip a
+
+# Zeigt den aktuellen Hostnamen (jhimmero42) und das Betriebssystem (Debian) an
+hostnamectl
+
+* LIVE-MODIFICATION (MANDATORY AUS SUBJECT): Hostnamen ändern
+  1. Ändere den System-Hostnamen (z.B. zu 'test42'):
+     sudo hostnamectl set-hostname test42
+  2. Öffne die Hosts-Datei und ändere dort 'jhimmero42' ebenfalls zu 'test42':
+     sudo nano /etc/hosts
+  3. Starte das System neu, um dem Prüfer den geänderten Namen beim Login zu beweisen:
+     sudo reboot
+
+* Frage: Warum Debian und nicht Rocky Linux?
+  -> Debian ist extrem stabil, nutzt APT und ist perfekt für schlanke Server. 
+     Rocky Linux basiert auf Red Hat (RHEL), nutzt DNF/YUM und wird eher in Konzernen genutzt.
+
+* Frage: Was ist der Unterschied zwischen APT und APTITUDE? (WICHTIG AUS SUBJECT!)
+  -> 'apt' ist das modernere Standard-Tool, das schlank ist und direkt mitgeliefert wird.
+     'aptitude' ist mächtiger, hat ein eigenes Text-Menü (GUI) und löst komplexe 
+     Paket-Abhängigkeiten intelligenter auf, muss aber extra installiert werden.
+
+* Frage: Was ist AppArmor?
+  -> Ein Kernel-Sicherheitsmodul für Debian. Es schränkt die Rechte von Programmen 
+     über Profile ein, damit sie selbst als Root keinen Schaden anrichten können.
+
+
+👥 4. BENUTZER- & GRUPPEN-MANAGEMENT (In der VM)
+----------------------------------------------------------------------
+# Zeigt alle Gruppen deines Users an (muss user42 und sudo enthalten)
+groups jhimmero
+
+# Zeigt die Passwort-Ablauffristen (30 Tage Gültigkeit, 7 Tage Warnung)
+sudo chage -l jhimmero
+
+# Erstellt live einen neuen Benutzer (für den Passwort-Richtlinien-Test)
+sudo adduser <neuer_name>
+
+# Erstellt eine neue Gruppe
+sudo addgroup <gruppen_name>
+
+# Fügt den eben erstellten Benutzer der neuen Gruppe hinzu
+sudo adduser <neuer_name> <gruppen_name>
+
+* Frage: Wofür Benutzer (User)?
+  -> Digitale Identität einer Person. Schützt Dateien vor Fremzugriff und zeigt, wer eingeloggt ist.
+
+* Frage: Wofür Gruppen (Groups)?
+  -> Zusammenschluss von Usern, um Rechte (z.B. Sudo) effizient an viele User gleichzeitig zu vergeben.
+
+
+🧱 5. FIREWALL (UFW) & SSH-SICHERHEIT (In der VM)
+----------------------------------------------------------------------
+# Zeigt, dass die Firewall aktiv ist und nur Port 4242 erlaubt
+sudo ufw status verbose
+
+# Öffnet die SSH-Konfiguration (Beweis für PermitRootLogin no und Port 4242)
+sudo nano /etc/ssh/sshd_config
+
+# LIVE-MODIFICATION: Öffnet Port 8080 kurzzeitig und schließt ihn direkt wieder
+sudo ufw allow 8080 && sudo ufw status && sudo ufw delete allow 8080
+
+* Frage: Was macht die Firewall?
+  -> Sie blockiert jeglichen Netzwerkverkehr und lässt als „Türsteher“ nur erlaubte Verbindungen durch.
+
+* Frage: Was ist ein Port?
+  -> Eine virtuelle Tür am Server für bestimmte Dienste. SSH nutzt hier exakt Port 4242.
+
+
+📝 6. SUDO-RICHTLINIEN & LOGS (In der VM)
+----------------------------------------------------------------------
+# Öffnet die Sudo-Regeln (3 Versuche, eigene Fehlermeldung, TTY-Pflicht)
+sudo visudo
+
+# Zeigt den geheimen Log-Ordner, in dem jeder Sudo-Befehl lückenlos protokolliert wird
+sudo ls -l /var/log/sudo/
+
+
+📊 7. MONITORING-SKRIPT & CRON-JOB (In der VM)
+----------------------------------------------------------------------
+# Druckt den Code deines Überwachungsschripts auf den Bildschirm zum Erklären
+cat /usr/local/bin/monitoring.sh
+
+# Manuelle Ausführung: Startet das Skript sofort per Hand
+sudo bash /usr/local/bin/monitoring.sh
+
+# Öffnet den Timer (Hier die 10 in eine 5 ändern, oder ein # am Zeilenanfang setzen zum Stoppen)
+sudo crontab -e
+
+* Frage: Was ist ein Cronjob?
+  -> Ein automatischer Zeitplaner (Wecker). Er startet das Skript alle 10 Minuten (*/10) im Hintergrund.
+
+
+📂 8. DEIN REPOSITORY CHECKLISTE (NEU AUS SUBJECT KAPITEL VI)
+----------------------------------------------------------------------
+Stelle sicher, dass deine README.md auf Git folgende Punkte enthält:
+1. Erste Zeile MUSS kursiv sein: *This project has been created as part of the 42 curriculum by jhimmero.*
+2. Sektion "Description": Projektziel & Serverübersicht erklären.
+3. Sektion "Instructions": Wie man die VM in UTM einrichtet und den SSH-Befehl ausführt.
+4. Sektion "Resources": Links zur Debian/UFW Dokumentation UND eine Erklärung, wie du KI (Gemini) benutzt hast (welche Aufgaben, welche Teile).
+5. Technische Vergleiche aufschreiben: Debian vs. Rocky, AppArmor vs. SELinux, UFW vs. Firewalld, VirtualBox vs. UTM.
+
+
+🔄 9. VM-RESET (NUR auf dem Mac nach einer bestandenen Eval ausführen!)
+----------------------------------------------------------------------
+# Setzt im Mac-Terminal deine VM wieder auf das unberührte Original-Backup zurück
+rm -rf Born2beRoot.utm && cp -R Born2beRoot_Backup.utm Born2beRoot.utm
+======================================================================

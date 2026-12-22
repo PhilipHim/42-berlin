@@ -1,0 +1,40 @@
+# 42 subjects and copyrighted PDFs
+*.pdf
+*.subject.pdf
+en.subject.pdf
+en.subject*.pdf
+*.subject*.pdf
+
+# Build artifacts
+*.o
+*.a
+*.out
+*.dSYM/
+a.out
+
+# Binaries
+codexion
+push_swap
+libft.a
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+
+# Temp
+*.tmp
+*.temp
+.cache/

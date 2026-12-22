@@ -1,0 +1,90 @@
+💻 1. Der Signatur-Check (Auf deinem Mac-Terminal)
+Bevor du die VM startest, musst du dem Prüfer die Signatur auf deinem MacBook zeigen.  
+PDF
+Öffne dein normales Mac-Terminal.
+Kopiere diesen Befehl und drücke Enter:
+Bash
+shasum /Users/philiphimmeroder/Library/Containers/com.utmapp.UTM/Data/Documents/Born2beRoot.utm/Data/3F371AA5-AC19-4F75-981A-106FD95F9815.img
+Der ausgegebene Code muss exakt mit dem Inhalt deiner signature.txt in Git übereinstimmen!  
+PDF
+🔌 2. SSH-Verbindung (Vom Mac in die VM einloggen)
+Sobald der Signatur-Check durch ist, darfst du deine VM in UTM starten. Um dich von deinem Mac aus per SSH auf die VM zu schalten:  
+PDF
++ 1
+Finde in deiner VM deine IP-Adresse heraus (tippe in der VM: ip a).
+Öffne ein neues Fenster im Mac-Terminal und tippe folgenden Befehl ein (ersetze DEINE_VM_IP mit der Nummer aus Schritt 1):  
+PDF
+Bash
+ssh jhimmero@192.168.64.4 -p 4242
+(Das System fragt dich nach deinem Passwort für jhimmero. Nach der Eingabe bist du über deinen Mac in der VM eingeloggt!)  
+PDF
+🛠️ 3. Cheat Sheet: Die wichtigsten Befehle (In der VM auszuführen)
+Hier sind alle Befehle, nach denen dich der Evaluator live fragen wird:
+👤 Benutzer (User) & Gruppenmanagement
+Deine Gruppen anzeigen:
+Bash
+groups jhimmero
+(Prüfer sieht: jhimmero : user42 sudo )  
+PDF
+Neuen User erstellen:
+Bash
+sudo adduser <name>
+Neue Gruppe erstellen:
+Bash
+sudo addgroup <gruppenname>
+User einer Gruppe hinzufügen:
+Bash
+sudo adduser <name> <gruppenname>
+Passwort-Ablaufdetails eines Users prüfen:
+Bash
+sudo chage -l jhimmero
+(Prüfer kontrolliert hier die 30 Tage Ablaufzeit und 7 Tage Warnung ).  
+PDF
++ 1
+🧱 Firewall (UFW) & SSH-Absicherung
+Status der Firewall anzeigen:
+Bash
+sudo ufw status verbose
+(Prüfer kontrolliert, ob sie aktiv ist und nur Port 4242 offen ist ).  
+PDF
++ 1
+SSH-Konfiguration herzeigen:
+Bash
+sudo nano /etc/ssh/sshd_config
+(Hier zeigst du ihm die Zeilen Port 4242 und PermitRootLogin no ).  
+PDF
++ 1
+📝 Sudo-Richtlinien & Protokolle
+Sudo-Konfigurationsdatei herzeigen:
+Bash
+sudo visudo
+(Hier zeigst du ihm: passwd_tries=3 , die badpass_message , requiretty und den Log-Pfad ).  
+PDF
++ 3
+Sudo-Logordner und Dateien anzeigen:
+Bash
+sudo ls -l /var/log/sudo/
+(Zeigt dem Prüfer, dass jede Aktion ordnungsgemäß mitgeschrieben wird ).  
+PDF
+📊 Monitoring-Skript & Automatisierung
+Inhalt deines Skripts herzeigen:
+Bash
+cat /usr/local/bin/monitoring.sh
+Den automatischen Timer (Cron-Job) anzeigen:
+Bash
+sudo crontab -e
+(Hier sieht der Prüfer deine Zeile mit */10 * * * *, die das Skript alle 10 Minuten triggert ).  
+PDF
++ 1
+⚡ 4. Live Modifications (Das musst du live ändern können)
+Der Prüfer wird dich auffordern, eine Kleinigkeit im System zu ändern. Keine Sorge, das sind die exakten Befehle dafür:  
+PDF
+Aufgabe A: "Erlaube einen neuen Port (z.B. 8080) und lösche ihn wieder"
+Port hinzufügen: sudo ufw allow 8080
+Kontrollieren: sudo ufw status
+Port wieder löschen: sudo ufw delete allow 8080
+Aufgabe B: "Ändere die Skript-Laufzeit von 10 auf alle 5 Minuten"
+Öffne die Zeittabelle: sudo crontab -e
+Suche die Zeile: */10 * * * * /usr/local/bin/monitoring.sh
+Ändere die 10 vorne in eine 5: */5 * * * * /usr/local/bin/monitoring.sh
+Speichern in Nano: Drücke Strg + O, dann Enter, und zum Schließen Strg + X.
