@@ -18,8 +18,7 @@ dist/
 # macOS
 .DS_Store
 
-# Subject material -- not ours to redistribute
-not_for_submission/en.subject.pdf
+# Keep local eval notes if needed; subject PDF is stored in this private archive.
 not_for_submission/eval.pdf
 
 
